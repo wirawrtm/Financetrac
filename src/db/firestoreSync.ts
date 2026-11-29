@@ -4,7 +4,9 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   serverTimestamp,
@@ -39,6 +41,31 @@ const VALID_WEEKS: WeekKey[] = [
 const BATCH_LIMIT = 10;
 
 const knownWorkspaceUsers = new Set<string>();
+
+function getCloudSyncMarkerKey(userId: string): string {
+  return `dompetsaku_cloud_synced_${userId}`;
+}
+
+function hasPreviousCloudSync(userId: string): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem(getCloudSyncMarkerKey(userId)) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markCloudSynced(userId: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(getCloudSyncMarkerKey(userId), '1');
+    }
+  } catch {
+    // Ignore storage quota/private mode errors
+  }
+}
 
 function sanitizeDocId(raw: unknown, fallbackPrefix: string, idx = 0): string {
   const cleaned =
@@ -704,6 +731,17 @@ export function initializeAndSubscribeCloud(
   let catEmitted = false;
   let galEmitted = false;
 
+  const syncedBefore = hasPreviousCloudSync(userId);
+  let wsServerConfirmed = false;
+  let trxServerConfirmed = false;
+  let catServerConfirmed = false;
+
+  const checkAndMarkCloudSynced = () => {
+    if (wsServerConfirmed && trxServerConfirmed && catServerConfirmed) {
+      markCloudSynced(userId);
+    }
+  };
+
   let active = true;
 
   const mapTransactions = (
@@ -824,6 +862,122 @@ export function initializeAndSubscribeCloud(
     where('ownerId', '==', userId)
   );
 
+  const processWorkspaceDoc = (
+    d: Record<string, unknown>,
+    fromServer: boolean
+  ) => {
+    knownWorkspaceUsers.add(userId);
+
+    if (fromServer && !didCleanWorkspace) {
+      didCleanWorkspace = true;
+      const hasLegacyProfileField = 'userProfile' in d;
+      const hasLegacyDummyBudgets =
+        d.weeklyBudgets?.['Week 1' as never] === 2000000 &&
+        d.weeklyBudgets?.['Week 2' as never] === 1500000 &&
+        d.weeklyBudgets?.['Week 3' as never] === 1500000 &&
+        d.weeklyBudgets?.['Week 4' as never] === 1500000 &&
+        d.weeklyBudgets?.['Monthly' as never] === 6500000;
+
+      if (hasLegacyProfileField || hasLegacyDummyBudgets) {
+        const wsPatch: Record<string, unknown> = {
+          updatedAt: serverTimestamp(),
+        };
+        if (hasLegacyProfileField) {
+          wsPatch.userProfile = deleteField();
+        }
+        if (hasLegacyDummyBudgets) {
+          wsPatch.weeklyBudgets = {
+            'Week 1': 0,
+            'Week 2': 0,
+            'Week 3': 0,
+            'Week 4': 0,
+            Monthly: 0,
+          };
+        }
+        void updateDoc(workspaceRef, wsPatch).catch(() => {
+          // Non-fatal background cleanup
+        });
+      }
+    }
+
+    if (fromServer) {
+      wsServerConfirmed = true;
+      checkAndMarkCloudSynced();
+    }
+
+    wsEmitted = true;
+    emitWorkspaceData(d);
+  };
+
+  const purgeLegacyDummyIfNeeded = (
+    docs: Array<{
+      id: string;
+      ref: ReturnType<typeof doc>;
+      data: () => Record<string, unknown>;
+    }>
+  ) => {
+    if (didPurgeLegacyDummyTrx) return;
+    didPurgeLegacyDummyTrx = true;
+    const dummyRefsToDelete = docs
+      .filter((docSnap) =>
+        isLegacyDummyTransactionDoc(docSnap.id, docSnap.data().notes)
+      )
+      .map((docSnap) => docSnap.ref);
+
+    if (dummyRefsToDelete.length > 0) {
+      void (async () => {
+        for (let i = 0; i < dummyRefsToDelete.length; i += BATCH_LIMIT) {
+          const batch = writeBatch(db);
+          for (const ref of dummyRefsToDelete.slice(i, i + BATCH_LIMIT)) {
+            batch.delete(ref);
+          }
+          await batch.commit();
+        }
+        callbacks.onPurgedDummyData?.(dummyRefsToDelete.length);
+      })().catch(() => {
+        // Non-fatal background cleanup error
+      });
+    }
+  };
+
+  // On cold start (fresh browser/cache), parallel unary server fetches resolve
+  // much faster than waiting for all 4 stateful Watch stream checkpoints.
+  if (!syncedBefore) {
+    void getDocFromServer(workspaceRef)
+      .then((snap) => {
+        if (!active || wsEmitted || !snap.exists()) return;
+        processWorkspaceDoc(snap.data(), true);
+      })
+      .catch(() => {
+        // Let onSnapshot handle connection/errors consistently
+      });
+
+    void getDocsFromServer(trxQuery)
+      .then((snap) => {
+        if (!active || trxEmitted) return;
+        trxServerConfirmed = true;
+        checkAndMarkCloudSynced();
+        purgeLegacyDummyIfNeeded(snap.docs);
+        trxEmitted = true;
+        callbacks.onTransactionsUpdate(mapTransactions(snap.docs));
+      })
+      .catch(() => {
+        // Let onSnapshot handle connection/errors consistently
+      });
+
+    void getDocsFromServer(catQuery)
+      .then((snap) => {
+        if (!active || catEmitted) return;
+        catServerConfirmed = true;
+        checkAndMarkCloudSynced();
+        catEmitted = true;
+        callbacks.onCategoriesUpdate(mapCategories(snap.docs));
+      })
+      .catch(() => {
+        // Let onSnapshot handle connection/errors consistently
+      });
+  }
+
   const unsubWorkspace = onSnapshot(
     workspaceRef,
     { includeMetadataChanges: true },
@@ -835,6 +989,10 @@ export function initializeAndSubscribeCloud(
           void pushFullDatabaseToCloud(userId, cleanInitialDb)
             .then(() => {
               if (!active) return;
+              wsServerConfirmed = true;
+              trxServerConfirmed = true;
+              catServerConfirmed = true;
+              checkAndMarkCloudSynced();
               wsEmitted = true;
               callbacks.onWorkspaceUpdate({
                 weeklyBudgets: cleanInitialDb.weeklyBudgets,
@@ -859,44 +1017,9 @@ export function initializeAndSubscribeCloud(
         return;
       }
 
-      knownWorkspaceUsers.add(userId);
       const d = snap.data();
-
-      if (!didCleanWorkspace && !snap.metadata.fromCache) {
-        didCleanWorkspace = true;
-        const hasLegacyProfileField = 'userProfile' in d;
-        const hasLegacyDummyBudgets =
-          d.weeklyBudgets?.['Week 1'] === 2000000 &&
-          d.weeklyBudgets?.['Week 2'] === 1500000 &&
-          d.weeklyBudgets?.['Week 3'] === 1500000 &&
-          d.weeklyBudgets?.['Week 4'] === 1500000 &&
-          d.weeklyBudgets?.Monthly === 6500000;
-
-        if (hasLegacyProfileField || hasLegacyDummyBudgets) {
-          const wsPatch: Record<string, unknown> = {
-            updatedAt: serverTimestamp(),
-          };
-          if (hasLegacyProfileField) {
-            wsPatch.userProfile = deleteField();
-          }
-          if (hasLegacyDummyBudgets) {
-            wsPatch.weeklyBudgets = {
-              'Week 1': 0,
-              'Week 2': 0,
-              'Week 3': 0,
-              'Week 4': 0,
-              Monthly: 0,
-            };
-          }
-          void updateDoc(workspaceRef, wsPatch).catch(() => {
-            // Non-fatal background cleanup
-          });
-        }
-      }
-
       if (!wsEmitted || !snap.metadata.hasPendingWrites) {
-        wsEmitted = true;
-        emitWorkspaceData(d);
+        processWorkspaceDoc(d, !snap.metadata.fromCache);
       }
     },
     (error) => {
@@ -915,33 +1038,15 @@ export function initializeAndSubscribeCloud(
     { includeMetadataChanges: true },
     (snap) => {
       if (!active) return;
-      const isReady = snap.docs.length > 0 || !snap.metadata.fromCache;
+      const isReady =
+        syncedBefore || snap.docs.length > 0 || !snap.metadata.fromCache;
       if (!isReady) return;
-      if (trxEmitted && snap.docChanges().length === 0) return;
-
-      if (!snap.metadata.fromCache && !didPurgeLegacyDummyTrx) {
-        const dummyRefsToDelete = snap.docs
-          .filter((docSnap) =>
-            isLegacyDummyTransactionDoc(docSnap.id, docSnap.data().notes)
-          )
-          .map((docSnap) => docSnap.ref);
-
-        didPurgeLegacyDummyTrx = true;
-        if (dummyRefsToDelete.length > 0) {
-          void (async () => {
-            for (let i = 0; i < dummyRefsToDelete.length; i += BATCH_LIMIT) {
-              const batch = writeBatch(db);
-              for (const ref of dummyRefsToDelete.slice(i, i + BATCH_LIMIT)) {
-                batch.delete(ref);
-              }
-              await batch.commit();
-            }
-            callbacks.onPurgedDummyData?.(dummyRefsToDelete.length);
-          })().catch(() => {
-            // Non-fatal background cleanup error
-          });
-        }
+      if (!snap.metadata.fromCache) {
+        trxServerConfirmed = true;
+        checkAndMarkCloudSynced();
+        purgeLegacyDummyIfNeeded(snap.docs);
       }
+      if (trxEmitted && snap.docChanges().length === 0) return;
 
       trxEmitted = true;
       callbacks.onTransactionsUpdate(mapTransactions(snap.docs));
@@ -966,8 +1071,13 @@ export function initializeAndSubscribeCloud(
     { includeMetadataChanges: true },
     (snap) => {
       if (!active) return;
-      const isReady = snap.docs.length > 0 || !snap.metadata.fromCache;
+      const isReady =
+        syncedBefore || snap.docs.length > 0 || !snap.metadata.fromCache;
       if (!isReady) return;
+      if (!snap.metadata.fromCache) {
+        catServerConfirmed = true;
+        checkAndMarkCloudSynced();
+      }
       if (catEmitted && snap.docChanges().length === 0) return;
 
       catEmitted = true;
@@ -993,7 +1103,8 @@ export function initializeAndSubscribeCloud(
     { includeMetadataChanges: true },
     (snap) => {
       if (!active) return;
-      const isReady = snap.docs.length > 0 || !snap.metadata.fromCache;
+      const isReady =
+        syncedBefore || snap.docs.length > 0 || !snap.metadata.fromCache;
       if (!isReady) return;
       if (galEmitted && snap.docChanges().length === 0) return;
 

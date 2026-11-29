@@ -113,7 +113,6 @@ export default function App() {
     ws: false,
     trx: false,
     cat: false,
-    gal: false,
   });
   const [isCloudBusy, setIsCloudBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -182,9 +181,9 @@ export default function App() {
     setCloudLoaded(false);
     setCloudError(null);
     setLoadingSlowHint(false);
-    setLoadingProgress({ ws: false, trx: false, cat: false, gal: false });
+    setLoadingProgress({ ws: false, trx: false, cat: false });
 
-    const ready = { ws: false, trx: false, cat: false, gal: false };
+    const ready = { ws: false, trx: false, cat: false };
     let settled = false;
     const markReady = (part: keyof typeof ready) => {
       if (cancelled) return;
@@ -192,7 +191,7 @@ export default function App() {
         ready[part] = true;
         setLoadingProgress({ ...ready });
       }
-      if (!settled && ready.ws && ready.trx && ready.cat && ready.gal) {
+      if (!settled && ready.ws && ready.trx && ready.cat) {
         settled = true;
         clearTimeout(slowHintTimer);
         setCloudError(null);
@@ -261,7 +260,6 @@ export default function App() {
         onGalleryUpdate: (gallery) => {
           if (cancelled) return;
           applyCloudPatch((prev) => ({ ...prev, gallery }));
-          markReady('gal');
         },
         onBootstrappedNewWorkspace: () => {
           if (cancelled) return;
@@ -926,7 +924,7 @@ export default function App() {
                     ? 'Data belum siap. Periksa koneksi lalu coba muat ulang.'
                     : loadingSlowHint
                       ? 'Masih menyinkronkan data dari Cloud Firestore...'
-                      : 'Menyiapkan transaksi, kategori, anggaran & galeri'}
+                      : 'Menyiapkan anggaran, kategori & transaksi'}
                 </p>
               </div>
             </div>
@@ -942,9 +940,8 @@ export default function App() {
                           loadingProgress.ws,
                           loadingProgress.trx,
                           loadingProgress.cat,
-                          loadingProgress.gal,
                         ].filter(Boolean).length || 0) /
-                          4) *
+                          3) *
                         100
                       }%`,
                     }}
@@ -956,10 +953,9 @@ export default function App() {
                       loadingProgress.ws,
                       loadingProgress.trx,
                       loadingProgress.cat,
-                      loadingProgress.gal,
                     ].filter(Boolean).length
                   }{' '}
-                  / 4 bagian data siap
+                  / 3 bagian data utama siap
                 </p>
               </div>
             )}
