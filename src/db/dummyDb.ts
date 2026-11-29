@@ -271,6 +271,7 @@ export function createEmptyDatabase(): DummyDatabase {
     customCalendarPeriod,
     gallery: structuredClone(DEFAULT_GALLERY),
     historyAmountIcons: structuredClone(DEFAULT_HISTORY_AMOUNT_ICONS),
+    quickNotes: [],
   };
 }
 
@@ -322,6 +323,7 @@ export function validateImportedDatabase(rawText: string): DummyDatabase {
     historyAmountIcons:
       parsed.historyAmountIcons ??
       structuredClone(DEFAULT_HISTORY_AMOUNT_ICONS),
+    quickNotes: Array.isArray(parsed.quickNotes) ? parsed.quickNotes : [],
   };
 }
 

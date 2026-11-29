@@ -52,9 +52,19 @@ service cloud.firestore {
         && isValidAmountIconEntry(cfg.expense);
     }
 
+    function isValidQuickNoteEntry(note) {
+      return note is map
+        && note.keys().hasAll(['id', 'text', 'done', 'createdAt'])
+        && note.keys().hasOnly(['id', 'text', 'done', 'createdAt'])
+        && isValidId(note.id)
+        && note.text is string && note.text.size() >= 1 && note.text.size() <= 300
+        && note.done is bool
+        && note.createdAt is int && note.createdAt >= 0;
+    }
+
     function isValidUserWorkspace(data) {
       return data.keys().hasAll(['ownerId', 'weeklyBudgets', 'weeklyDateRanges', 'customCalendarPeriod', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'weeklyBudgets', 'weeklyDateRanges', 'customCalendarPeriod', 'historyAmountIcons', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'weeklyBudgets', 'weeklyDateRanges', 'customCalendarPeriod', 'historyAmountIcons', 'quickNotes', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == primaryWorkspaceId()
         && data.weeklyBudgets is map
@@ -82,6 +92,11 @@ service cloud.firestore {
         && data.customCalendarPeriod.label is string && data.customCalendarPeriod.label.size() <= 100
         && data.customCalendarPeriod.updatedAt is int
         && (!('historyAmountIcons' in data) || isValidHistoryAmountIcons(data.historyAmountIcons))
+        && (!('quickNotes' in data) || (
+          data.quickNotes is list
+          && data.quickNotes.size() <= 100
+          && (data.quickNotes.size() == 0 || isValidQuickNoteEntry(data.quickNotes[0]))
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -171,6 +186,7 @@ service cloud.firestore {
           'weeklyDateRanges',
           'customCalendarPeriod',
           'historyAmountIcons',
+          'quickNotes',
           'updatedAt'
         ]);
       allow delete: if false;

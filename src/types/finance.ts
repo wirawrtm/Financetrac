@@ -82,6 +82,13 @@ export interface HistoryAmountIconsConfig {
   expense: HistoryAmountIconEntry;
 }
 
+export interface QuickNoteItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: number;
+}
+
 export interface DummyDatabase {
   version: number;
   initializedAt: number;
@@ -92,6 +99,7 @@ export interface DummyDatabase {
   customCalendarPeriod: CustomCalendarPeriod;
   gallery: DriveImageItem[];
   historyAmountIcons?: HistoryAmountIconsConfig;
+  quickNotes?: QuickNoteItem[];
 }
 
 export interface ToastMessage {

@@ -22,6 +22,7 @@ import {
   DummyDatabase,
   HistoryAmountIconEntry,
   HistoryAmountIconsConfig,
+  QuickNoteItem,
   Transaction,
   WeekKey,
   WeeklyBudgets,
@@ -153,11 +154,27 @@ function buildWorkspaceFields(dbState: DummyDatabase) {
     ),
   };
 
+  const quickNotes: QuickNoteItem[] = Array.isArray(dbState.quickNotes)
+    ? dbState.quickNotes
+        .slice(0, 100)
+        .map((n, idx) => ({
+          id: sanitizeDocId(n.id, 'note', idx),
+          text: clampString(n.text, 300).trim(),
+          done: Boolean(n.done),
+          createdAt: Math.max(
+            0,
+            Math.trunc(Number(n.createdAt || Date.now()))
+          ),
+        }))
+        .filter((n) => n.text.length > 0)
+    : [];
+
   return {
     weeklyBudgets,
     weeklyDateRanges,
     customCalendarPeriod,
     historyAmountIcons,
+    quickNotes,
   };
 }
 
@@ -481,7 +498,9 @@ export async function syncDiffToFirestore(
       JSON.stringify(prev.customCalendarPeriod) !==
         JSON.stringify(next.customCalendarPeriod) ||
       JSON.stringify(prev.historyAmountIcons ?? DEFAULT_HISTORY_AMOUNT_ICONS) !==
-        JSON.stringify(next.historyAmountIcons ?? DEFAULT_HISTORY_AMOUNT_ICONS);
+        JSON.stringify(next.historyAmountIcons ?? DEFAULT_HISTORY_AMOUNT_ICONS) ||
+      JSON.stringify(prev.quickNotes ?? []) !==
+        JSON.stringify(next.quickNotes ?? []);
 
     if (workspaceChanged) {
       const wsFields = buildWorkspaceFields(next);
@@ -712,6 +731,7 @@ export function initializeAndSubscribeCloud(
       weeklyDateRanges: WeeklyDateRanges;
       customCalendarPeriod: CustomCalendarPeriod;
       historyAmountIcons: HistoryAmountIconsConfig;
+      quickNotes: QuickNoteItem[];
     }) => void;
     onTransactionsUpdate: (transactions: Transaction[]) => void;
     onCategoriesUpdate: (categories: Category[]) => void;
@@ -825,6 +845,21 @@ export function initializeAndSubscribeCloud(
       };
     });
 
+  const mapQuickNotes = (raw: unknown): QuickNoteItem[] => {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item, idx) => {
+        const rec = item as Record<string, unknown>;
+        return {
+          id: sanitizeDocId(rec?.id, 'note', idx),
+          text: String(rec?.text || '').trim(),
+          done: Boolean(rec?.done),
+          createdAt: Number(rec?.createdAt || Date.now()),
+        };
+      })
+      .filter((n) => n.text.length > 0);
+  };
+
   const emitWorkspaceData = (d: Record<string, unknown>) => {
     const rawIcons = d.historyAmountIcons as
       | Partial<HistoryAmountIconsConfig>
@@ -846,6 +881,7 @@ export function initializeAndSubscribeCloud(
           ? rawIcons.expense
           : DEFAULT_HISTORY_AMOUNT_ICONS.expense,
       },
+      quickNotes: mapQuickNotes(d.quickNotes),
     });
   };
 
@@ -1001,6 +1037,7 @@ export function initializeAndSubscribeCloud(
                 historyAmountIcons:
                   cleanInitialDb.historyAmountIcons ||
                   DEFAULT_HISTORY_AMOUNT_ICONS,
+                quickNotes: cleanInitialDb.quickNotes || [],
               });
               callbacks.onCategoriesUpdate(cleanInitialDb.categories);
               callbacks.onGalleryUpdate(cleanInitialDb.gallery);

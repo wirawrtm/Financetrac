@@ -16,6 +16,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  StickyNote,
   X,
 } from 'lucide-react';
 import { PRIMARY_USER_EMAIL, PRIMARY_WORKSPACE_UID } from './firebase';
@@ -39,6 +40,7 @@ import {
   DriveImageItem,
   DummyDatabase,
   HistoryAmountIconsConfig,
+  QuickNoteItem,
   TabKey,
   ToastMessage,
   Transaction,
@@ -48,6 +50,7 @@ import {
 import { detectWeekFromDate, generateId } from './utils/formatters';
 import { ConfirmModal } from './components/ConfirmModal';
 import { MyBcaPortalModal } from './components/MyBcaPortalModal';
+import { QuickNotesModal } from './components/QuickNotesModal';
 import { ToastContainer } from './components/ToastContainer';
 import { BudgetTab } from './components/tabs/BudgetTab';
 import { CategoriesTab } from './components/tabs/CategoriesTab';
@@ -99,6 +102,8 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const QUICK_EXPENSE_AUTO_OPEN_KEY = 'dompetsaku_quick_expense_auto_open';
+
 export default function App() {
   const [db, setDb] = useState<DummyDatabase>(() => {
     clearLegacyDummyStorage();
@@ -130,6 +135,16 @@ export default function App() {
 
   // Modals & Toasts
   const [myBcaOpen, setMyBcaOpen] = useState(false);
+  const [quickNotesOpen, setQuickNotesOpen] = useState(false);
+  const [quickNotesAutoOpen, setQuickNotesAutoOpen] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(QUICK_EXPENSE_AUTO_OPEN_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const hasAutoOpenedQuickModalRef = useRef(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
@@ -154,6 +169,27 @@ export default function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (cloudLoaded && !hasAutoOpenedQuickModalRef.current) {
+      hasAutoOpenedQuickModalRef.current = true;
+      if (quickNotesAutoOpen) {
+        setQuickNotesOpen(true);
+      }
+    }
+  }, [cloudLoaded, quickNotesAutoOpen]);
+
+  const handleToggleQuickNotesAutoOpen = (enabled: boolean) => {
+    setQuickNotesAutoOpen(enabled);
+    try {
+      window.localStorage.setItem(
+        QUICK_EXPENSE_AUTO_OPEN_KEY,
+        enabled ? 'true' : 'false'
+      );
+    } catch {
+      // Ignore storage error
+    }
+  };
 
   const isMobileLayout =
     manualViewMode === 'mobile' ||
@@ -225,6 +261,7 @@ export default function App() {
             weeklyDateRanges: patch.weeklyDateRanges,
             customCalendarPeriod: patch.customCalendarPeriod,
             historyAmountIcons: patch.historyAmountIcons,
+            quickNotes: patch.quickNotes,
           }));
           markReady('ws');
         },
@@ -379,6 +416,54 @@ export default function App() {
       'Data telah tersimpan ke Cloud Firestore.'
     );
     setActiveTab('history');
+  };
+
+  // --- Quick Notes CRUD ---
+  const handleAddQuickNote = (text: string) => {
+    const newNote: QuickNoteItem = {
+      id: generateId('note'),
+      text: text.trim().slice(0, 300),
+      done: false,
+      createdAt: Date.now(),
+    };
+    commitDb((prev) => ({
+      ...prev,
+      quickNotes: [newNote, ...(prev.quickNotes || [])].slice(0, 100),
+    }));
+  };
+
+  const handleToggleQuickNote = (id: string) => {
+    commitDb((prev) => ({
+      ...prev,
+      quickNotes: (prev.quickNotes || []).map((n) =>
+        n.id === id ? { ...n, done: !n.done } : n
+      ),
+    }));
+  };
+
+  const handleUpdateQuickNote = (id: string, text: string) => {
+    const cleaned = text.trim().slice(0, 300);
+    if (!cleaned) return;
+    commitDb((prev) => ({
+      ...prev,
+      quickNotes: (prev.quickNotes || []).map((n) =>
+        n.id === id ? { ...n, text: cleaned } : n
+      ),
+    }));
+  };
+
+  const handleDeleteQuickNote = (id: string) => {
+    commitDb((prev) => ({
+      ...prev,
+      quickNotes: (prev.quickNotes || []).filter((n) => n.id !== id),
+    }));
+  };
+
+  const handleClearDoneQuickNotes = () => {
+    commitDb((prev) => ({
+      ...prev,
+      quickNotes: (prev.quickNotes || []).filter((n) => !n.done),
+    }));
   };
 
   const handleRequestDeleteTransaction = (trx: Transaction) => {
@@ -882,6 +967,19 @@ export default function App() {
         }
       />
 
+      <QuickNotesModal
+        open={cloudLoaded && quickNotesOpen}
+        notes={db.quickNotes || []}
+        autoOpenEnabled={quickNotesAutoOpen}
+        onToggleAutoOpen={handleToggleQuickNotesAutoOpen}
+        onClose={() => setQuickNotesOpen(false)}
+        onAddNote={handleAddQuickNote}
+        onToggleNote={handleToggleQuickNote}
+        onUpdateNote={handleUpdateQuickNote}
+        onDeleteNote={handleDeleteQuickNote}
+        onClearDoneNotes={handleClearDoneQuickNotes}
+      />
+
       <ConfirmModal
         open={confirmState.open}
         title={confirmState.title}
@@ -1016,7 +1114,20 @@ export default function App() {
               </p>
             </div>
 
-            <div className="w-11 h-11 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setQuickNotesOpen(true)}
+              aria-label="Note cepat pengeluaran"
+              title="Note Pengeluaran"
+              className="w-11 h-11 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center transition-colors shrink-0 relative"
+            >
+              <StickyNote className="w-4 h-4" />
+              {(db.quickNotes || []).some((n) => !n.done) && (
+                <span className=" -top-0.5 -right-0.5 absolute min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {(db.quickNotes || []).filter((n) => !n.done).length}
+                </span>
+              )}
+            </button>
           </header>
 
           {/* Mobile Scrollable Content */}
@@ -1024,7 +1135,7 @@ export default function App() {
             {renderActiveTabContent()}
           </main>
 
-          {/* Mobile Slide-Over Drawer for all 8 tabs */}
+          {/* Mobile Slide-Over Drawer for all tabs */}
           {mobileDrawerOpen && (
             <div className="fixed inset-0 z-50 flex">
               <div
@@ -1046,6 +1157,25 @@ export default function App() {
                       <X className="w-4 h-4" />
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      setQuickNotesOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <StickyNote className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>Note Pengeluaran</span>
+                    </span>
+                    {(db.quickNotes || []).some((n) => !n.done) && (
+                      <span className="text-xs font-bold tabular-nums text-amber-800">
+                        {(db.quickNotes || []).filter((n) => !n.done).length}
+                      </span>
+                    )}
+                  </button>
 
                   <nav className="space-y-1">
                     {NAV_ITEMS.map((item) => {
@@ -1163,6 +1293,22 @@ export default function App() {
                 </span>
               </div>
 
+              <button
+                type="button"
+                onClick={() => setQuickNotesOpen(true)}
+                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-sm font-semibold transition-colors whitespace-nowrap"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <StickyNote className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>Note Pengeluaran</span>
+                </span>
+                {(db.quickNotes || []).some((n) => !n.done) && (
+                  <span className="text-xs font-bold tabular-nums text-amber-800">
+                    {(db.quickNotes || []).filter((n) => !n.done).length}
+                  </span>
+                )}
+              </button>
+
               <nav aria-label="Menu Utama" className="space-y-1">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
@@ -1220,6 +1366,19 @@ export default function App() {
                   >
                     <Smartphone className="w-3.5 h-3.5" />
                     Mode Mobile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickNotesOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-xs font-semibold text-amber-900 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <StickyNote className="w-3.5 h-3.5 text-amber-700" />
+                    <span>
+                      Note Cepat
+                      {(db.quickNotes || []).some((n) => !n.done)
+                        ? ` (${(db.quickNotes || []).filter((n) => !n.done).length})`
+                        : ''}
+                    </span>
                   </button>
                   <button
                     type="button"
