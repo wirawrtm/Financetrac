@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowUpRight,
   Check,
   Pencil,
   Plus,
@@ -7,7 +8,82 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { QuickNoteItem } from '../types/finance';
+import { QuickNoteItem, QuickNotePrefill } from '../types/finance';
+
+function parseNumericToken(rawNum: string, multiplier: number): number {
+  const cleaned = rawNum.trim();
+  if (!cleaned) return 0;
+
+  if (multiplier === 1 && /^\d{1,3}([.,]\d{3})+$/.test(cleaned)) {
+    return Number(cleaned.replace(/[.,]/g, '')) || 0;
+  }
+
+  if (/^\d+[.,]\d{1,2}$/.test(cleaned)) {
+    const val = Number(cleaned.replace(',', '.'));
+    return Number.isFinite(val) ? Math.round(val * multiplier) : 0;
+  }
+
+  const intVal = Number(cleaned.replace(/[.,]/g, ''));
+  return Number.isFinite(intVal) ? Math.round(intVal * multiplier) : 0;
+}
+
+export function parseQuickNoteToDraft(note: QuickNoteItem): QuickNotePrefill {
+  const input = note.text.trim();
+  let matchedText: string | null = null;
+  let amount = 0;
+
+  const unitRegex =
+    /(?:^|\s)((?:rp\.?\s*)?\d+(?:[.,]\d{1,3})*\s*(jt|juta|rb|ribu|k))(?=\s|$)/i;
+  const unitMatch = input.match(unitRegex);
+
+  if (unitMatch && unitMatch[1]) {
+    matchedText = unitMatch[1];
+    const unit = unitMatch[2].toLowerCase();
+    const multiplier = unit === 'jt' || unit === 'juta' ? 1_000_000 : 1_000;
+    const numPart = unitMatch[1]
+      .replace(/^rp\.?\s*/i, '')
+      .replace(/(jt|juta|rb|ribu|k)$/i, '')
+      .trim();
+    amount = parseNumericToken(numPart, multiplier);
+  } else {
+    const rpOrThousandsRegex =
+      /(?:^|\s)((?:rp\.?\s*)\d+(?:[.,]\d+)*|\d{1,3}(?:[.,]\d{3})+|\d{3,})(?=\s|$)/i;
+    const rpMatch = input.match(rpOrThousandsRegex);
+    if (rpMatch && rpMatch[1]) {
+      matchedText = rpMatch[1];
+      const numPart = rpMatch[1].replace(/^rp\.?\s*/i, '').trim();
+      amount = parseNumericToken(numPart, 1);
+    }
+  }
+
+  let remainingNotes = input;
+  if (matchedText) {
+    const idx = remainingNotes.indexOf(matchedText);
+    if (idx !== -1) {
+      remainingNotes =
+        remainingNotes.slice(0, idx) +
+        ' ' +
+        remainingNotes.slice(idx + matchedText.length);
+    }
+  }
+
+  remainingNotes = remainingNotes
+    .replace(/^[\s\-:]+|[\s\-:]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  const formattedNotes = remainingNotes
+    ? remainingNotes.charAt(0).toUpperCase() + remainingNotes.slice(1)
+    : input;
+
+  return {
+    noteId: note.id,
+    rawText: note.text,
+    amount: Math.max(0, amount),
+    notes: formattedNotes,
+    createdAt: note.createdAt,
+  };
+}
 
 interface QuickNotesModalProps {
   open: boolean;
@@ -20,6 +96,7 @@ interface QuickNotesModalProps {
   onUpdateNote: (id: string, text: string) => void;
   onDeleteNote: (id: string) => void;
   onClearDoneNotes: () => void;
+  onProcessToTransaction: (note: QuickNoteItem) => void;
 }
 
 function formatNoteTime(ts: number): string {
@@ -56,6 +133,7 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
   onUpdateNote,
   onDeleteNote,
   onClearDoneNotes,
+  onProcessToTransaction,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [draft, setDraft] = useState('');
@@ -261,6 +339,20 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
 
                     {!isEditing && (
                       <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onProcessToTransaction(note)}
+                          title="Proses ke Add Transaction"
+                          aria-label={`Proses ke tambah transaksi: ${note.text}`}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                            note.done
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                              : 'bg-slate-900 hover:bg-slate-800 text-white'
+                          }`}
+                        >
+                          <span>Catat</span>
+                          <ArrowUpRight className="w-3 h-3 shrink-0" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleStartEdit(note)}

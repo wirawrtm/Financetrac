@@ -41,6 +41,7 @@ import {
   DummyDatabase,
   HistoryAmountIconsConfig,
   QuickNoteItem,
+  QuickNotePrefill,
   TabKey,
   ToastMessage,
   Transaction,
@@ -50,7 +51,10 @@ import {
 import { detectWeekFromDate, generateId } from './utils/formatters';
 import { ConfirmModal } from './components/ConfirmModal';
 import { MyBcaPortalModal } from './components/MyBcaPortalModal';
-import { QuickNotesModal } from './components/QuickNotesModal';
+import {
+  QuickNotesModal,
+  parseQuickNoteToDraft,
+} from './components/QuickNotesModal';
 import { ToastContainer } from './components/ToastContainer';
 import { BudgetTab } from './components/tabs/BudgetTab';
 import { CategoriesTab } from './components/tabs/CategoriesTab';
@@ -123,6 +127,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
+  const [quickNotePrefill, setQuickNotePrefill] =
+    useState<QuickNotePrefill | null>(null);
 
   // Responsive mode with manual override
   const [manualViewMode, setManualViewMode] = useState<
@@ -374,6 +380,7 @@ export default function App() {
   const navigateToTab = (tab: TabKey) => {
     if (tab !== 'input') {
       setEditingTransaction(null);
+      setQuickNotePrefill(null);
     }
     setActiveTab(tab);
     setMobileDrawerOpen(false);
@@ -385,12 +392,22 @@ export default function App() {
     openPortalAfter = false
   ) => {
     const isEdit = Boolean(editingTransaction);
+    const sourceNoteId = !isEdit ? quickNotePrefill?.noteId : undefined;
     commitDb((prev) => {
       const exists = prev.transactions.some((t) => t.id === trx.id);
       const nextTransactions = exists
         ? prev.transactions.map((t) => (t.id === trx.id ? trx : t))
         : [trx, ...prev.transactions];
-      return { ...prev, transactions: nextTransactions };
+      const nextQuickNotes = sourceNoteId
+        ? (prev.quickNotes || []).map((n) =>
+            n.id === sourceNoteId ? { ...n, done: true } : n
+          )
+        : prev.quickNotes;
+      return {
+        ...prev,
+        transactions: nextTransactions,
+        quickNotes: nextQuickNotes,
+      };
     });
 
     notify(
@@ -399,6 +416,7 @@ export default function App() {
       `${trx.notes} berhasil dicatat.`
     );
     setEditingTransaction(null);
+    setQuickNotePrefill(null);
     setActiveTab('dashboard');
     if (openPortalAfter) {
       setMyBcaOpen(true);
@@ -466,6 +484,15 @@ export default function App() {
     }));
   };
 
+  const handleProcessQuickNoteToTransaction = (note: QuickNoteItem) => {
+    const draft = parseQuickNoteToDraft(note);
+    setEditingTransaction(null);
+    setQuickNotePrefill(draft);
+    setQuickNotesOpen(false);
+    setMobileDrawerOpen(false);
+    setActiveTab('input');
+  };
+
   const handleRequestDeleteTransaction = (trx: Transaction) => {
     setConfirmState({
       open: true,
@@ -488,6 +515,7 @@ export default function App() {
   };
 
   const handleStartEditTransaction = (trx: Transaction) => {
+    setQuickNotePrefill(null);
     setEditingTransaction(trx);
     setActiveTab('input');
   };
@@ -875,11 +903,14 @@ export default function App() {
             weeklyDateRanges={db.weeklyDateRanges}
             currency="IDR"
             editingTransaction={editingTransaction}
+            quickNotePrefill={quickNotePrefill}
             isMobileLayout={isMobileLayout}
             onCancelEdit={() => {
               setEditingTransaction(null);
+              setQuickNotePrefill(null);
               setActiveTab('dashboard');
             }}
+            onClearQuickNotePrefill={() => setQuickNotePrefill(null)}
             onSaveSingle={handleSaveSingleTransaction}
             onSaveBatch={handleSaveBatchTransactions}
             onDeleteTransaction={handleRequestDeleteTransaction}
@@ -978,6 +1009,7 @@ export default function App() {
         onUpdateNote={handleUpdateQuickNote}
         onDeleteNote={handleDeleteQuickNote}
         onClearDoneNotes={handleClearDoneQuickNotes}
+        onProcessToTransaction={handleProcessQuickNoteToTransaction}
       />
 
       <ConfirmModal

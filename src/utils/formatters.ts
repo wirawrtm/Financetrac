@@ -94,6 +94,27 @@ export function formatDateID(dateStr: string): string {
   return `${String(day).padStart(2, '0')} ${months[month] ?? ''} ${year}`;
 }
 
+export function formatDateWithDayID(dateStr: string): string {
+  if (!dateStr) return '-';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  const d = new Date(year, month, day);
+  if (Number.isNaN(d.getTime())) return formatDateID(dateStr);
+  const days = [
+    'Minggu',
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+  ];
+  return `${days[d.getDay()]}, ${formatDateID(dateStr)}`;
+}
+
 export function formatMonthYearID(monthKey: string): string {
   const [y, m] = monthKey.split('-');
   const months = [

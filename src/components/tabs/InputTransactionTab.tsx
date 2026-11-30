@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   Category,
+  QuickNotePrefill,
   Transaction,
   TransactionType,
   WeeklyDateRanges,
@@ -27,8 +28,10 @@ interface InputTransactionTabProps {
   weeklyDateRanges: WeeklyDateRanges;
   currency: 'IDR' | 'USD';
   editingTransaction: Transaction | null;
+  quickNotePrefill?: QuickNotePrefill | null;
   isMobileLayout?: boolean;
   onCancelEdit: () => void;
+  onClearQuickNotePrefill?: () => void;
   onSaveSingle: (trx: Transaction, openPortalAfter?: boolean) => void;
   onSaveBatch: (trxs: Transaction[]) => void;
   onDeleteTransaction: (trx: Transaction) => void;
@@ -88,8 +91,10 @@ export const InputTransactionTab: React.FC<InputTransactionTabProps> = ({
   weeklyDateRanges,
   currency,
   editingTransaction,
+  quickNotePrefill = null,
   isMobileLayout = false,
   onCancelEdit,
+  onClearQuickNotePrefill,
   onSaveSingle,
   onSaveBatch,
   onDeleteTransaction,
@@ -154,6 +159,29 @@ export const InputTransactionTab: React.FC<InputTransactionTabProps> = ({
       }
     }
   }, [editingTransaction]);
+
+  // Populate form when processing a QuickNote into Add Transaction
+  useEffect(() => {
+    if (!quickNotePrefill || editingTransaction) return;
+    const noteDate = new Date(quickNotePrefill.createdAt);
+    const validDate = !Number.isNaN(noteDate.getTime()) ? noteDate : new Date();
+    setMode('single');
+    setType('expense');
+    setAmountStr(
+      quickNotePrefill.amount > 0 ? String(quickNotePrefill.amount) : ''
+    );
+    setDate(getLocalIsoDate(validDate));
+    setTime(getLocalTimeHHMM(validDate));
+    setPeriodMode('auto');
+    setNotes(quickNotePrefill.notes);
+
+    const defaultCat =
+      categories.find((c) => c.id === 'cat-food') || categories[0];
+    if (defaultCat) {
+      setCategoryId(defaultCat.id);
+      setSubcategoryId(defaultCat.subcategories[0]?.id || '');
+    }
+  }, [quickNotePrefill, editingTransaction, categories]);
 
   const availableCategories = categories;
 
@@ -353,6 +381,28 @@ export const InputTransactionTab: React.FC<InputTransactionTabProps> = ({
             }}
             className="space-y-5"
           >
+            {!editingTransaction && quickNotePrefill && (
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
+                <span className="truncate">
+                  Dari Note: <strong>"{quickNotePrefill.rawText}"</strong> ·
+                  otomatis ditandai selesai saat disimpan
+                </span>
+                {onClearQuickNotePrefill && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearQuickNotePrefill();
+                      setAmountStr('');
+                      setNotes('');
+                    }}
+                    className="font-semibold text-amber-800 hover:text-amber-950 shrink-0 underline underline-offset-2"
+                  >
+                    Batal
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Type Switch */}
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
               <button

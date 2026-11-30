@@ -23,6 +23,7 @@ import {
 import {
   formatCurrency,
   formatDateID,
+  formatDateWithDayID,
   formatMonthYearID,
   formatNumberID,
   formatShortDateTime,
@@ -374,7 +375,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
       if (!grp) {
         grp = {
           dateKey,
-          label: formatDateID(dateKey),
+          label: formatDateWithDayID(dateKey),
           net: dayNetMap.get(dateKey) ?? 0,
           items: [],
         };

@@ -89,6 +89,14 @@ export interface QuickNoteItem {
   createdAt: number;
 }
 
+export interface QuickNotePrefill {
+  noteId: string;
+  rawText: string;
+  amount: number;
+  notes: string;
+  createdAt: number;
+}
+
 export interface DummyDatabase {
   version: number;
   initializedAt: number;
