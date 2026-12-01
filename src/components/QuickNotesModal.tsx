@@ -198,7 +198,7 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/45 backdrop-blur-xs px-3.5 pt-8 pb-4 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-notes-title"
@@ -206,7 +206,7 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[82vh] sm:max-h-[88vh] flex flex-col">
         {/* Header */}
         <div className="px-5 pt-5 pb-3.5 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">

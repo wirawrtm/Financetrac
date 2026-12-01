@@ -1146,20 +1146,7 @@ export default function App() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setQuickNotesOpen(true)}
-              aria-label="Note cepat pengeluaran"
-              title="Note Pengeluaran"
-              className="w-11 h-11 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center transition-colors shrink-0 relative"
-            >
-              <StickyNote className="w-4 h-4" />
-              {(db.quickNotes || []).some((n) => !n.done) && (
-                <span className=" -top-0.5 -right-0.5 absolute min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                  {(db.quickNotes || []).filter((n) => !n.done).length}
-                </span>
-              )}
-            </button>
+            <div className="w-11 h-11 shrink-0" aria-hidden="true" />
           </header>
 
           {/* Mobile Scrollable Content */}
@@ -1310,6 +1297,25 @@ export default function App() {
               }`}
             >
               <Plus className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQuickNotesOpen(true)}
+              aria-label="Note cepat pengeluaran"
+              title="Note Pengeluaran"
+              className={`pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(0,0,0,0.4)] border transition-colors shrink-0 relative ${
+                quickNotesOpen
+                  ? 'bg-slate-900 text-white border-white/25'
+                  : 'bg-[#1C1C1E]/95 hover:bg-[#2C2C2E] text-white border-white/10'
+              }`}
+            >
+              <StickyNote className="w-5 h-5" />
+              {(db.quickNotes || []).some((n) => !n.done) && (
+                <span className="-top-0.5 -right-0.5 absolute min-w-[18px] h-[18px] px-1 rounded-full bg-white text-slate-900 border border-slate-200 shadow-xs text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {(db.quickNotes || []).filter((n) => !n.done).length}
+                </span>
+              )}
             </button>
           </div>
         </div>
