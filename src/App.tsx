@@ -437,7 +437,7 @@ export default function App() {
   };
 
   // --- Quick Notes CRUD ---
-  const handleAddQuickNote = (text: string) => {
+  const handleAddQuickNote = (text: string, announce = false) => {
     const newNote: QuickNoteItem = {
       id: generateId('note'),
       text: text.trim().slice(0, 300),
@@ -448,6 +448,9 @@ export default function App() {
       ...prev,
       quickNotes: [newNote, ...(prev.quickNotes || [])].slice(0, 100),
     }));
+    if (announce) {
+      notify('success', 'Ditambahkan ke Note Pengeluaran', newNote.text);
+    }
   };
 
   const handleToggleQuickNote = (id: string) => {
@@ -876,6 +879,7 @@ export default function App() {
             onUpdateHistoryAmountIcons={handleUpdateHistoryAmountIcons}
             onEditTransaction={handleStartEditTransaction}
             onDeleteTransaction={handleRequestDeleteTransaction}
+            onAddQuickNote={(text) => handleAddQuickNote(text, true)}
           />
         );
       case 'history':
@@ -1004,7 +1008,7 @@ export default function App() {
         autoOpenEnabled={quickNotesAutoOpen}
         onToggleAutoOpen={handleToggleQuickNotesAutoOpen}
         onClose={() => setQuickNotesOpen(false)}
-        onAddNote={handleAddQuickNote}
+        onAddNote={(text) => handleAddQuickNote(text, false)}
         onToggleNote={handleToggleQuickNote}
         onUpdateNote={handleUpdateQuickNote}
         onDeleteNote={handleDeleteQuickNote}

@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   Pencil,
+  Plus,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ interface DashboardTabProps {
   onUpdateHistoryAmountIcons?: (config: HistoryAmountIconsConfig) => void;
   onEditTransaction: (trx: Transaction) => void;
   onDeleteTransaction: (trx: Transaction) => void;
+  onAddQuickNote: (text: string) => void;
 }
 
 function enumerateIsoDates(
@@ -108,8 +110,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onUpdateHistoryAmountIcons,
   onEditTransaction,
   onDeleteTransaction,
+  onAddQuickNote,
 }) => {
   const hasUserPickedWeekRef = useRef(false);
+  const [quickNoteDraft, setQuickNoteDraft] = useState('');
   const [selectedBudgetWeek, setSelectedBudgetWeek] = useState<WeekKey>(() =>
     getCurrentRunningWeek(weeklyDateRanges)
   );
@@ -525,8 +529,40 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     </div>
   );
 
+  const handleSubmitQuickNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickNoteDraft.trim();
+    if (!cleaned) return;
+    onAddQuickNote(cleaned);
+    setQuickNoteDraft('');
+  };
+
   const recentTransactionsSection = (
     <div>
+      <form
+        onSubmit={handleSubmitQuickNote}
+        className="mb-4 rounded-2xl bg-white border border-slate-100 shadow-[0_4px_16px_-2px_rgba(15,23,42,0.08)] p-2.5 sm:p-3 flex items-center gap-2"
+      >
+        <input
+          type="text"
+          value={quickNoteDraft}
+          onChange={(e) => setQuickNoteDraft(e.target.value)}
+          maxLength={300}
+          placeholder="Ketik catatan... (misal: 15rb sayur)"
+          aria-label="Ketik catatan pengeluaran cepat"
+          autoComplete="off"
+          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition-colors"
+        />
+        <button
+          type="submit"
+          disabled={!quickNoteDraft.trim()}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Tambah
+        </button>
+      </form>
+
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-bold text-slate-900">
           Transaksi Terbaru
