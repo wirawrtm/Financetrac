@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
   Pencil,
-  Plus,
   StickyNote,
   Trash2,
   X,
@@ -91,7 +90,6 @@ interface QuickNotesModalProps {
   autoOpenEnabled: boolean;
   onToggleAutoOpen: (enabled: boolean) => void;
   onClose: () => void;
-  onAddNote: (text: string) => void;
   onToggleNote: (id: string) => void;
   onUpdateNote: (id: string, text: string) => void;
   onDeleteNote: (id: string) => void;
@@ -128,15 +126,12 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
   autoOpenEnabled,
   onToggleAutoOpen,
   onClose,
-  onAddNote,
   onToggleNote,
   onUpdateNote,
   onDeleteNote,
   onClearDoneNotes,
   onProcessToTransaction,
 }) => {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
 
@@ -144,12 +139,7 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
     if (!open) {
       setEditingId(null);
       setEditingText('');
-      return;
     }
-    const timer = setTimeout(() => {
-      inputRef.current?.focus();
-    }, 60);
-    return () => clearTimeout(timer);
   }, [open]);
 
   useEffect(() => {
@@ -172,15 +162,6 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
 
   const pendingCount = notes.filter((n) => !n.done).length;
   const doneCount = notes.length - pendingCount;
-
-  const handleSubmitNew = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = draft.trim();
-    if (!cleaned) return;
-    onAddNote(cleaned);
-    setDraft('');
-    inputRef.current?.focus();
-  };
 
   const handleStartEdit = (note: QuickNoteItem) => {
     setEditingId(note.id);
@@ -236,31 +217,6 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
           </button>
         </div>
 
-        {/* Input Row */}
-        <form
-          onSubmit={handleSubmitNew}
-          className="px-5 pt-4 pb-3 border-b border-slate-100 flex items-center gap-2"
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={300}
-            placeholder="Ketik catatan... (misal: 15rb sayur)"
-            autoComplete="off"
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition-colors"
-          />
-          <button
-            type="submit"
-            disabled={!draft.trim()}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Tambah
-          </button>
-        </form>
-
         {/* Notes List */}
         <div className="flex-1 overflow-y-auto px-5 py-2">
           {notes.length === 0 ? (
@@ -269,7 +225,7 @@ export const QuickNotesModal: React.FC<QuickNotesModalProps> = ({
                 Belum ada catatan
               </p>
               <p className="text-xs text-slate-400">
-                Tulis pengeluaran apa saja di atas supaya tidak kelupaan.
+                Tulis catatan pengeluaran di halaman Home supaya tidak kelupaan.
               </p>
             </div>
           ) : (

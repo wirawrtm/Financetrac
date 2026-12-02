@@ -106,7 +106,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const QUICK_EXPENSE_AUTO_OPEN_KEY = 'dompetsaku_quick_expense_auto_open';
+const QUICK_NOTES_AUTO_OPEN_KEY = 'dompetsaku_quick_notes_auto_open';
 
 export default function App() {
   const [db, setDb] = useState<DummyDatabase>(() => {
@@ -144,10 +144,9 @@ export default function App() {
   const [quickNotesOpen, setQuickNotesOpen] = useState(false);
   const [quickNotesAutoOpen, setQuickNotesAutoOpen] = useState<boolean>(() => {
     try {
-      const saved = window.localStorage.getItem(QUICK_EXPENSE_AUTO_OPEN_KEY);
-      return saved === null ? true : saved === 'true';
+      return window.localStorage.getItem(QUICK_NOTES_AUTO_OPEN_KEY) === 'true';
     } catch {
-      return true;
+      return false;
     }
   });
   const hasAutoOpenedQuickModalRef = useRef(false);
@@ -189,7 +188,7 @@ export default function App() {
     setQuickNotesAutoOpen(enabled);
     try {
       window.localStorage.setItem(
-        QUICK_EXPENSE_AUTO_OPEN_KEY,
+        QUICK_NOTES_AUTO_OPEN_KEY,
         enabled ? 'true' : 'false'
       );
     } catch {
@@ -1008,7 +1007,6 @@ export default function App() {
         autoOpenEnabled={quickNotesAutoOpen}
         onToggleAutoOpen={handleToggleQuickNotesAutoOpen}
         onClose={() => setQuickNotesOpen(false)}
-        onAddNote={(text) => handleAddQuickNote(text, false)}
         onToggleNote={handleToggleQuickNote}
         onUpdateNote={handleUpdateQuickNote}
         onDeleteNote={handleDeleteQuickNote}

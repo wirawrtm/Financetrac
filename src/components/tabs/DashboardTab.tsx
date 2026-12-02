@@ -541,7 +541,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     <div>
       <form
         onSubmit={handleSubmitQuickNote}
-        className="mb-4 rounded-2xl bg-white border border-slate-100 shadow-[0_4px_16px_-2px_rgba(15,23,42,0.08)] p-2.5 sm:p-3 flex items-center gap-2"
+        className="mb-4 rounded-2xl bg-[#1C1C1E] border border-white/10 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.28)] p-2.5 sm:p-3 flex items-center gap-2"
       >
         <input
           type="text"
@@ -551,12 +551,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           placeholder="Ketik catatan... (misal: 15rb sayur)"
           aria-label="Ketik catatan pengeluaran cepat"
           autoComplete="off"
-          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition-colors"
+          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#2C2C2E] border border-white/10 focus:bg-[#3A3A3C] focus:border-white/30 focus:outline-none text-sm text-white placeholder:text-zinc-400 transition-colors"
         />
         <button
           type="submit"
           disabled={!quickNoteDraft.trim()}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 disabled:bg-[#2C2C2E] disabled:text-zinc-500 text-slate-900 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Tambah
