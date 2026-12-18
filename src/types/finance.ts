@@ -7,6 +7,7 @@ export type TabKey =
   | 'history'
   | 'input'
   | 'budget'
+  | 'analytics'
   | 'categories'
   | 'gallery'
   | 'database';

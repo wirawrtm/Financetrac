@@ -11,6 +11,7 @@ import {
   Lock,
   Menu,
   Monitor,
+  PieChart,
   Plus,
   PlusCircle,
   RefreshCw,
@@ -58,6 +59,7 @@ import {
 import { ToastContainer } from './components/ToastContainer';
 import { BudgetTab } from './components/tabs/BudgetTab';
 import { CategoriesTab } from './components/tabs/CategoriesTab';
+import { CategoryAnalyticsTab } from './components/tabs/CategoryAnalyticsTab';
 import { DashboardTab } from './components/tabs/DashboardTab';
 import { DatabaseCenterTab } from './components/tabs/DatabaseCenterTab';
 import { GalleryTab } from './components/tabs/GalleryTab';
@@ -86,6 +88,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: PlusCircle,
   },
   { key: 'budget', label: 'Anggaran', shortLabel: 'Anggaran', icon: BarChart3 },
+  {
+    key: 'analytics',
+    label: 'Analisa Kategori',
+    shortLabel: 'Analisa',
+    icon: PieChart,
+  },
   {
     key: 'categories',
     label: 'Kategori & Sub',
@@ -932,6 +940,20 @@ export default function App() {
             onSaveBudgetsAndRanges={handleSaveBudgetsAndRanges}
           />
         );
+      case 'analytics':
+        return (
+          <CategoryAnalyticsTab
+            transactions={db.transactions}
+            categories={db.categories}
+            weeklyDateRanges={db.weeklyDateRanges}
+            customCalendarPeriod={db.customCalendarPeriod}
+            currency="IDR"
+            gallery={db.gallery}
+            isMobileLayout={isMobileLayout}
+            onNavigateTab={navigateToTab}
+            onEditTransaction={handleStartEditTransaction}
+          />
+        );
       case 'categories':
         return (
           <CategoriesTab
@@ -990,6 +1012,7 @@ export default function App() {
     { key: 'dashboard', label: 'Home', icon: Home },
     { key: 'history', label: 'Riwayat', icon: CalendarDays },
     { key: 'budget', label: 'Anggaran', icon: BarChart3 },
+    { key: 'analytics', label: 'Analisa', icon: PieChart },
   ];
 
   return (
