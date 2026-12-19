@@ -5,7 +5,6 @@ import {
   CalendarDays,
   Database,
   FolderTree,
-  Home,
   Image as ImageIcon,
   Loader2,
   Lock,
@@ -66,6 +65,19 @@ import { GalleryTab } from './components/tabs/GalleryTab';
 import { HistoryTab } from './components/tabs/HistoryTab';
 import { InputTransactionTab } from './components/tabs/InputTransactionTab';
 
+const BRAND_LOGO_URL =
+  '/assets/aistudio/9A03972B-D396-4F3F-8097-BA37E0F357B5_37e9109e.png';
+
+const BrandLogoIcon: React.FC<{ className?: string }> = ({
+  className = 'w-4 h-4',
+}) => (
+  <img
+    src={BRAND_LOGO_URL}
+    alt="Home"
+    className={`${className} object-contain shrink-0 rounded-md bg-white p-[1.5px]`}
+  />
+);
+
 interface NavItem {
   key: TabKey;
   label: string;
@@ -74,7 +86,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { key: 'dashboard', label: 'Home', shortLabel: 'Home', icon: Home },
+  { key: 'dashboard', label: 'Home', shortLabel: 'Home', icon: BrandLogoIcon },
   {
     key: 'history',
     label: 'Riwayat & Kalender',
@@ -1009,7 +1021,7 @@ export default function App() {
     label: string;
     icon: React.FC<{ className?: string }>;
   }[] = [
-    { key: 'dashboard', label: 'Home', icon: Home },
+    { key: 'dashboard', label: 'Home', icon: BrandLogoIcon },
     { key: 'history', label: 'Riwayat', icon: CalendarDays },
     { key: 'budget', label: 'Anggaran', icon: BarChart3 },
     { key: 'analytics', label: 'Analisa', icon: PieChart },
@@ -1189,9 +1201,16 @@ export default function App() {
               <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-full p-5 flex flex-col justify-between gap-4 overflow-y-auto shadow-2xl">
                 <div className="space-y-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-lg font-bold tracking-tight text-slate-900">
-                      DompetSaku
-                    </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={BRAND_LOGO_URL}
+                        alt="Logo DompetSaku"
+                        className="w-7 h-7 rounded-lg bg-white border border-slate-200/80 p-0.5 object-contain shrink-0"
+                      />
+                      <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                        DompetSaku
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setMobileDrawerOpen(false)}
@@ -1350,8 +1369,13 @@ export default function App() {
           {/* Fixed Left Sidebar */}
           <aside className="w-64 shrink-0 bg-white border-r border-slate-200/80 flex flex-col justify-between sticky top-0 h-screen p-5">
             <div className="space-y-6">
-              <div className="px-2">
-                <span className="text-xl font-bold tracking-tight text-slate-900">
+              <div className="px-2 flex items-center gap-2.5">
+                <img
+                  src={BRAND_LOGO_URL}
+                  alt="Logo DompetSaku"
+                  className="w-7 h-7 rounded-lg bg-white border border-slate-200/80 p-0.5 object-contain shrink-0"
+                />
+                <span className="text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
                   DompetSaku
                 </span>
               </div>
